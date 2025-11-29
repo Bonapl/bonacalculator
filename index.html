@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title> My Calculator</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@500;600&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: hsl(220, 20%, 10%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .calculator {
+      background: hsl(220, 20%, 14%);
+      border-radius: 1.5rem;
+      padding: 1.5rem;
+      width: 100%;
+      max-width: 360px;
+      box-shadow: 0 25px 80px hsl(220, 20%, 5%, 0.8);
+    }
+
+    .display {
+      background: hsl(220, 20%, 8%);
+      border-radius: 1rem;
+      padding: 1.5rem;
+      min-height: 120px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      box-shadow: inset 0 4px 20px hsl(220, 20%, 5%, 0.6);
+      margin-bottom: 1.5rem;
+    }
+
+    .display-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 3rem;
+      font-weight: 600;
+      color: hsl(220, 10%, 98%);
+      word-break: break-all;
+      text-align: right;
+      transition: font-size 0.2s;
+    }
+
+    .display-value.small { font-size: 2rem; }
+    .display-value.medium { font-size: 2.5rem; }
+
+    .buttons {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.75rem;
+    }
+
+    .btn {
+      height: 4rem;
+      border: none;
+      border-radius: 1rem;
+      font-size: 1.25rem;
+      font-weight: 600;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      transition: all 0.15s ease-out;
+      background: hsl(220, 20%, 16%);
+      color: hsl(220, 10%, 98%);
+      box-shadow: 0 4px 12px hsl(220, 20%, 5%, 0.5);
+    }
+
+    .btn:hover {
+      background: hsl(220, 20%, 22%);
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      background: hsl(220, 20%, 12%);
+      transform: translateY(1px);
+      box-shadow: inset 0 2px 4px hsl(220, 20%, 5%, 0.3);
+    }
+
+    .btn-function {
+      background: hsl(220, 15%, 25%);
+      color: hsl(220, 10%, 70%);
+    }
+
+    .btn-function:hover {
+      background: hsl(220, 15%, 32%);
+    }
+
+    .btn-operator {
+      background: hsl(137, 80%, 60%);
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    .btn-operator:hover {
+      background: hsl(131, 85%, 65%);
+    }
+
+    .btn-operator:active {
+      background: hsl(156, 97%, 23%);
+    }
+
+    .btn-operator.active {
+      box-shadow: 0 0 0 2px hsl(220, 10%, 98%, 0.3);
+    }
+
+    .btn-zero {
+      grid-column: span 2;
+    }
+  </style>
+</head>
+<body>
+  <div class="calculator">
+    <div class="display">
+      <span class="display-value" id="display">0</span>
+    </div>
+    <div class="buttons">
+      <button class="btn btn-function" onclick="clearDisplay()">AC</button>
+      <button class="btn btn-function" onclick="toggleSign()">±</button>
+      <button class="btn btn-function" onclick="inputPercent()">%</button>
+      <button class="btn btn-operator" data-op="÷" onclick="performOperation('÷')">÷</button>
+
+      <button class="btn" onclick="inputNumber('7')">7</button>
+      <button class="btn" onclick="inputNumber('8')">8</button>
+      <button class="btn" onclick="inputNumber('9')">9</button>
+      <button class="btn btn-operator" data-op="×" onclick="performOperation('×')">×</button>
+
+      <button class="btn" onclick="inputNumber('4')">4</button>
+      <button class="btn" onclick="inputNumber('5')">5</button>
+      <button class="btn" onclick="inputNumber('6')">6</button>
+      <button class="btn btn-operator" data-op="-" onclick="performOperation('-')">−</button>
+
+      <button class="btn" onclick="inputNumber('1')">1</button>
+      <button class="btn" onclick="inputNumber('2')">2</button>
+      <button class="btn" onclick="inputNumber('3')">3</button>
+      <button class="btn btn-operator" data-op="+" onclick="performOperation('+')">+</button>
+
+      <button class="btn btn-zero" onclick="inputNumber('0')">0</button>
+      <button class="btn" onclick="inputDecimal()">.</button>
+      <button class="btn btn-operator" onclick="calculate()">=</button>
+    </div>
+  </div>
+
+  <script>
+    let display = '0';
+    let previousValue = null;
+    let operation = null;
+    let waitingForOperand = false;
+
+    const displayEl = document.getElementById('display');
+
+    function updateDisplay() {
+      displayEl.textContent = display;
+      displayEl.classList.remove('small', 'medium');
+      if (display.length > 12) displayEl.classList.add('small');
+      else if (display.length > 9) displayEl.classList.add('medium');
+
+      // Update active operator
+      document.querySelectorAll('.btn-operator').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.op === operation && waitingForOperand);
+      });
+    }
+
+    function inputNumber(num) {
+      if (waitingForOperand) {
+        display = num;
+        waitingForOperand = false;
+      } else {
+        display = display === '0' ? num : display + num;
+      }
+      updateDisplay();
+    }
+
+    function inputDecimal() {
+      if (waitingForOperand) {
+        display = '0.';
+        waitingForOperand = false;
+      } else if (!display.includes('.')) {
+        display += '.';
+      }
+      updateDisplay();
+    }
+
+    function clearDisplay() {
+      display = '0';
+      previousValue = null;
+      operation = null;
+      waitingForOperand = false;
+      updateDisplay();
+    }
+
+    function toggleSign() {
+      display = String(parseFloat(display) * -1);
+      updateDisplay();
+    }
+
+    function inputPercent() {
+      display = String(parseFloat(display) / 100);
+      updateDisplay();
+    }
+
+    function performOperation(nextOp) {
+      const inputValue = parseFloat(display);
+
+      if (previousValue === null) {
+        previousValue = display;
+      } else if (operation) {
+        const result = doCalculation(parseFloat(previousValue), inputValue, operation);
+        display = String(parseFloat(result.toFixed(10)));
+        previousValue = display;
+      }
+
+      waitingForOperand = true;
+      operation = nextOp;
+      updateDisplay();
+    }
+
+    function doCalculation(a, b, op) {
+      switch (op) {
+        case '+': return a + b;
+        case '-': return a - b;
+        case '×': return a * b;
+        case '÷': return b !== 0 ? a / b : 0;
+        default: return b;
+      }
+    }
+
+    function calculate() {
+      if (!operation || previousValue === null) return;
+
+      const result = doCalculation(parseFloat(previousValue), parseFloat(display), operation);
+      display = String(parseFloat(result.toFixed(10)));
+      previousValue = null;
+      operation = null;
+      waitingForOperand = true;
+      updateDisplay();
+    }
+  </script>
+</body>
+</html>
